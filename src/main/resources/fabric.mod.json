@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "routerec",
+  "version": "${version}",
+  "name": "Route Recorder",
+  "description": "Nagrywa trase gracza (ruch, bieg, skoki, prawy przycisk myszy) i odtwarza ja od stalego punktu startowego.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.routerec.RouteRecClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

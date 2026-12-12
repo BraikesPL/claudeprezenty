@@ -1,0 +1,7 @@
+{
+  "category.routerec": "Route Recorder",
+  "key.routerec.record": "Start recording",
+  "key.routerec.stoprecord": "End recording",
+  "key.routerec.play": "Play route",
+  "key.routerec.stop": "Stop playback"
+}
