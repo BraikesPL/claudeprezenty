@@ -25,16 +25,15 @@ import java.util.Locale;
 import java.util.Properties;
 
 /**
- * F8 - dojdź na punkt startu nagrywania (X4.303 Z-7.434) i nagrywaj
+ * F8 - od razu zaczyna nagrywać trasę z miejsca, w którym stoisz
  * F9 - koniec nagrywania
- * F6 - dojdź na punkt startu odtwarzania (X11.700 Z-11.300) i odtwórz trasę
- * F7 - stop (potem trzeba znów F6)
+ * F6 - dojdź na punkt (X11.700 Z-11.300) i odtwórz nagraną trasę
+ * F7 - stop całego programu (potem trzeba znów F6)
  * Bez cheatów, bez /tp - gracz dochodzi pieszo.
  */
 public class RouteRecClient implements ClientModInitializer {
 
-	// Domyślne punkty (można zmienić w config/routerec.properties bez rrekompilacji)
-	double recStartX = 4.303, recStartZ = -7.434;     // Y104
+	// Punkt, na który idzie gracz po F6 (można zmienić w config/routerec.properties)
 	double playStartX = 11.700, playStartZ = -11.300; // Y104
 
 	static final double ARRIVE_DIST = 0.30;
@@ -47,7 +46,7 @@ public class RouteRecClient implements ClientModInitializer {
 
 	record Frame(float yaw, float pitch, int flags, int slot) {}
 
-	enum State { IDLE, WALK_REC, RECORDING, WALK_PLAY, PLAYING }
+	enum State { IDLE, RECORDING, WALK_PLAY, PLAYING }
 
 	private State state = State.IDLE;
 	private final List<Frame> frames = new ArrayList<>();
@@ -94,15 +93,6 @@ public class RouteRecClient implements ClientModInitializer {
 		if (p == null) { state = State.IDLE; return; }
 
 		switch (state) {
-			case WALK_REC -> {
-				if (walkStep(mc, p, recStartX, recStartZ)) {
-					frames.clear();
-					clickFlag = false;
-					clickCount = 0;
-					state = State.RECORDING;
-					msg(p, "● NAGRYWANIE (F9 = koniec)");
-				}
-			}
 			case WALK_PLAY -> {
 				if (walkStep(mc, p, playStartX, playStartZ)) {
 					playIndex = 0;
@@ -184,19 +174,15 @@ public class RouteRecClient implements ClientModInitializer {
 
 		while (keyRecord.wasPressed()) {
 			if (state == State.IDLE) {
-				walkTicks = 0; settleTicks = -1;
-				state = State.WALK_REC;
-				msg(p, "Idę na punkt startowy nagrywania...");
+				frames.clear();
+				clickFlag = false;
+				clickCount = 0;
+				state = State.RECORDING;
+				msg(p, "● NAGRYWANIE (F9 = koniec)");
 			}
 		}
 		while (keyStopRecord.wasPressed()) {
-			if (state == State.RECORDING) {
-				state = State.IDLE;
-				saveRoute();
-				msg(p, "■ Zapisano trasę: " + frames.size() + " ticków, kliknięć PPM: " + clickCount);
-			} else if (state == State.WALK_REC) {
-				stopAll(mc, "Anulowano nagrywanie");
-			}
+			if (state == State.RECORDING) finishRecording(p);
 		}
 		while (keyPlay.wasPressed()) {
 			if (state == State.IDLE) {
@@ -207,14 +193,20 @@ public class RouteRecClient implements ClientModInitializer {
 			}
 		}
 		while (keyStop.wasPressed()) {
-			if (state == State.PLAYING || state == State.WALK_PLAY || state == State.WALK_REC) {
+			if (state == State.RECORDING) {
+				finishRecording(p);
+			} else if (state == State.PLAYING || state == State.WALK_PLAY) {
 				stopAll(mc, "Zatrzymano (F6 = start od początku)");
-			} else if (state == State.RECORDING) {
-				msg(p, "Trwa nagrywanie - zakończ klawiszem F9");
 			}
 		}
 
 		if (state == State.RECORDING) recordFrame(mc, p);
+	}
+
+	private void finishRecording(ClientPlayerEntity p) {
+		state = State.IDLE;
+		saveRoute();
+		msg(p, "■ Zapisano trasę: " + frames.size() + " ticków, kliknięć PPM: " + clickCount);
 	}
 
 	private void recordFrame(MinecraftClient mc, ClientPlayerEntity p) {
@@ -267,15 +259,13 @@ public class RouteRecClient implements ClientModInitializer {
 		try {
 			if (!Files.exists(file)) {
 				String def = String.format(Locale.ROOT,
-						"# Punkty startowe (Y jest ignorowane - gracz idzie po ziemi)%n"
-								+ "record_start_x=%s%nrecord_start_z=%s%nplay_start_x=%s%nplay_start_z=%s%n",
-						recStartX, recStartZ, playStartX, playStartZ);
+						"# Punkt, na ktory idzie gracz po F6 (Y jest ignorowane)%n"
+								+ "play_start_x=%s%nplay_start_z=%s%n",
+						playStartX, playStartZ);
 				Files.writeString(file, def);
 				return;
 			}
 			pr.load(Files.newBufferedReader(file));
-			recStartX = Double.parseDouble(pr.getProperty("record_start_x", "" + recStartX));
-			recStartZ = Double.parseDouble(pr.getProperty("record_start_z", "" + recStartZ));
 			playStartX = Double.parseDouble(pr.getProperty("play_start_x", "" + playStartX));
 			playStartZ = Double.parseDouble(pr.getProperty("play_start_z", "" + playStartZ));
 		} catch (Exception ignored) {}
